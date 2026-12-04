@@ -19,6 +19,10 @@ public class MenuManager
     #endregion ctor
 
     #region methods
+    /// <summary>
+    /// Prints all available menu options from the MenuItems array,
+    /// assigning each option a corresponding number starting at 1.
+    /// </summary>
     public void PrintMenu()
     {
         for (int i = 0; i < MenuItems.Length; i++)
@@ -27,7 +31,14 @@ public class MenuManager
         }
     }
 
-    public (bool IsValid, string? ErrorMessage) GetMenuOption()
+    /// <summary>
+    /// Prompts the user to enter a valid menu option between 1 and MenuItems.Length.
+    /// </summary>
+    /// <returns>
+    /// IsValid indicates whether the entered menu option is valid.
+    /// ErrorMessage contains an explanation if the input is invalid; otherwise, it is null.
+    /// MenuOption contains the selected menu option if the input is valid; otherwise, it is null.
+    /// </returns>
     public (bool IsValid, string? ErrorMessage, int? MenuOption) GetMenuOption()
     {
         Console.Write("Enter Menu Option: ");
@@ -42,7 +53,13 @@ public class MenuManager
         return (IsValid: true, ErrorMessage: null, MenuOption: menuOption);
     }
 
-        return (IsValid: true, ErrorMessage: null);
+    /// <summary>
+    /// Handles the selected menu option by executing its associated action.
+    /// If the menu option is invalid, displays the corresponding error message instead.
+    /// </summary>
+    /// <param name="menuOption">
+    /// Contains the validation result, an optional error message, and the selected menu option.
+    /// </param>
     public void HandleMenuOption((bool IsValid, string? ErrorMessage, int? MenuOption) menuOption)
     {
         if (!menuOption.IsValid)
