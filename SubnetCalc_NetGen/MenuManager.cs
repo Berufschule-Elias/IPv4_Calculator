@@ -2,77 +2,151 @@ namespace SubnetCalc_NetGen;
 
 public class MenuManager
 {
-    #region properties
-    private (string MenuName, Action MenuAction)[] MenuItems { get; set; }
-    #endregion properties
-    
-    #region ctor
-    public MenuManager()
-    {
-        MenuItems = [
-            (MenuName: "einzelnes Netz analysieren", MenuAction: AnalyseSingleNetwork),
-            (MenuName: "Subnetze nach Anzahl erzeugen", MenuAction: CreateSubnetsBasedOnCount), 
-            (MenuName: "Subnetze nach Hostbedarf erzeugen", MenuAction: CreateSubetsBasedOnHost),
-            (MenuName: "beenden", MenuAction: ExitProgram)
-        ];
-    }
-    #endregion ctor
+    private bool _isRunning = true;
 
-    #region methods
-    /// <summary>
-    /// Prints all available menu options from the MenuItems array,
-    /// assigning each option a corresponding number starting at 1.
-    /// </summary>
-    public void PrintMenu()
+    public void Run()
     {
-        for (int i = 0; i < MenuItems.Length; i++)
+        while (_isRunning)
         {
-            Console.WriteLine($"({i + 1}) {MenuItems[i].MenuName}");
+            PrintMenu();
+            Console.Write("Auswahl: ");
+            string? input = Console.ReadLine();
+            if (input == null)
+                break;
+
+            if (!int.TryParse(input, out int menuOption) || menuOption < 1 || menuOption > 4)
+            {
+                Console.WriteLine("Bitte geben Sie eine Zahl von 1 bis 4 ein.");
+                continue;
+            }
+
+            switch (menuOption)
+            {
+                case 1:
+                    AnalyzeSingleNetwork();
+                    break;
+                case 2:
+                    CreateSubnetsBasedOnCount();
+                    break;
+                case 3:
+                    CreateSubnetsBasedOnHost();
+                    break;
+                case 4:
+                    _isRunning = false;
+                    break;
+            }
         }
     }
 
-    /// <summary>
-    /// Prompts the user to enter a valid menu option between 1 and MenuItems.Length.
-    /// </summary>
-    /// <returns>
-    /// IsValid indicates whether the entered menu option is valid.
-    /// ErrorMessage contains an explanation if the input is invalid; otherwise, it is null.
-    /// MenuOption contains the selected menu option if the input is valid; otherwise, it is null.
-    /// </returns>
-    public (bool IsValid, string? ErrorMessage, int? MenuOption) GetMenuOption()
+    private static void PrintMenu()
     {
-        Console.Write("Enter Menu Option: ");
-        string? enteredLine = Console.ReadLine();
-        if (enteredLine == null)
-            return (IsValid: false, ErrorMessage: "Menu Option cant be empty!", MenuOption: null);
-        
-        bool isEnteredLineValidInt = int.TryParse(enteredLine, out int menuOption);
-        if (!isEnteredLineValidInt || menuOption < 1 || menuOption > MenuItems.Length)
-            return (IsValid: false, ErrorMessage: $"Menu Option must be 1 to {MenuItems.Length}!", MenuOption: null);
-
-        return (IsValid: true, ErrorMessage: null, MenuOption: menuOption);
+        Console.WriteLine("\nIPv4-Subnetz-Rechner");
+        Console.WriteLine("(1) Einzelnes Netz analysieren");
+        Console.WriteLine("(2) Subnetze nach Anzahl erzeugen");
+        Console.WriteLine("(3) Subnetze nach Hostbedarf erzeugen");
+        Console.WriteLine("(4) Beenden");
     }
 
-    /// <summary>
-    /// Handles the selected menu option by executing its associated action.
-    /// If the menu option is invalid, displays the corresponding error message instead.
-    /// </summary>
-    /// <param name="menuOption">
-    /// Contains the validation result, an optional error message, and the selected menu option.
-    /// </param>
-    public void HandleMenuOption((bool IsValid, string? ErrorMessage, int? MenuOption) menuOption)
+    private void AnalyzeSingleNetwork()
     {
-        if (!menuOption.IsValid)
-        {
-            Console.WriteLine(menuOption.ErrorMessage);
+        if (TryReadNetwork(out IPv4Network? network))
+            PrintNetworkDetails(network!);
+    }
+
+    private void CreateSubnetsBasedOnHost()
+    {
+        if (!TryReadNetwork(out IPv4Network? source)
+            || !TryReadPositiveInteger("Benötigte nutzbare Hosts je Subnetz: ", out int requiredHosts))
             return;
+
+        try
+        {
+            List<IPv4Network> subnets = SubnetGenerator.GenerateByHostCount(source!, requiredHosts);
+            Console.WriteLine($"\n{requiredHosts} Hosts je Subnetz: /{subnets[0].PrefixLength}, {subnets.Count} Subnetz(e)");
+            PrintSubnets(subnets);
         }
-        MenuItems[menuOption.MenuOption!.Value - 1].MenuAction();
+        catch (InvalidOperationException exception)
+        {
+            Console.WriteLine($"Fehler: {exception.Message}");
+        }
     }
-    }
-    private void ExitProgram()
+
+    private void CreateSubnetsBasedOnCount()
     {
-        Environment.Exit(0);
+        if (!TryReadNetwork(out IPv4Network? source)
+            || !TryReadPositiveInteger("Gewünschte Mindestanzahl an Subnetzen: ", out int requestedCount))
+            return;
+
+        try
+        {
+            List<IPv4Network> subnets = SubnetGenerator.GenerateBySubnetCount(source!, requestedCount);
+            Console.WriteLine($"\n{requestedCount} gewünschte Subnetze werden auf {subnets.Count} /{subnets[0].PrefixLength}-Subnetze aufgerundet:");
+            PrintSubnets(subnets);
+        }
+        catch (InvalidOperationException exception)
+        {
+            Console.WriteLine($"Fehler: {exception.Message}");
+        }
     }
-    #endregion methods
+
+    private bool TryReadNetwork(out IPv4Network? network)
+    {
+        Console.Write("Netz (IP/Präfix oder IP Subnetzmaske): ");
+        string? input = Console.ReadLine();
+        if (input == null)
+        {
+            network = null;
+            _isRunning = false;
+            return false;
+        }
+
+        if (!IPv4NetworkParser.TryParse(input, out network, out string? errorMessage))
+        {
+            Console.WriteLine($"Fehler: {errorMessage}");
+            return false;
+        }
+
+        return true;
+    }
+
+    private bool TryReadPositiveInteger(string prompt, out int value)
+    {
+        Console.Write(prompt);
+        string? input = Console.ReadLine();
+        if (input == null)
+        {
+            value = 0;
+            _isRunning = false;
+            return false;
+        }
+
+        if (!int.TryParse(input, out value) || value < 1)
+        {
+            Console.WriteLine("Fehler: Bitte geben Sie eine positive ganze Zahl ein.");
+            return false;
+        }
+
+        return true;
+    }
+
+    private static void PrintNetworkDetails(IPv4Network network)
+    {
+        Console.WriteLine($"\nEingegebene IP-Adresse: {network.Address}");
+        Console.WriteLine($"Präfix: /{network.PrefixLength}");
+        Console.WriteLine($"Subnetzmaske: {network.SubnetMask}");
+        Console.WriteLine($"Netzwerkadresse: {network.NetworkAddress}");
+        Console.WriteLine($"Broadcast-Adresse: {network.BroadcastAddress}");
+        Console.WriteLine($"Erste nutzbare Hostadresse: {network.FirstHostAddress}");
+        Console.WriteLine($"Letzte nutzbare Hostadresse: {network.LastHostAddress}");
+        Console.WriteLine($"Anzahl nutzbarer Hosts: {network.UsableHostCount}");
+    }
+
+    private static void PrintSubnets(List<IPv4Network> subnets)
+    {
+        for (int i = 0; i < subnets.Count; i++)
+        {
+            Console.WriteLine($"\nSubnetz {i + 1}:");
+            PrintNetworkDetails(subnets[i]);
+        }
+    }
 }
