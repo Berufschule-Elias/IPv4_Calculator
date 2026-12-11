@@ -25,13 +25,7 @@ public sealed class IPv4Network
     // A prefix such as /24 means the first 24 bits belong to the network.
     private uint SubnetMaskValue => uint.MaxValue << (32 - PrefixLength);
 
-    public IPAddress SubnetMask
-    {
-        get
-        {
-            return UInt32ToAddress(SubnetMaskValue);
-        }
-    }
+    public IPAddress SubnetMask => UInt32ToAddress(SubnetMaskValue);
 
     public IPAddress NetworkAddress
     {

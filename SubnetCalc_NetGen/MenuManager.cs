@@ -20,21 +20,26 @@ public class MenuManager
                 continue;
             }
 
-            switch (menuOption)
-            {
-                case 1:
-                    AnalyzeSingleNetwork();
-                    break;
-                case 2:
-                    CreateSubnetsBasedOnCount();
-                    break;
-                case 3:
-                    CreateSubnetsBasedOnHost();
-                    break;
-                case 4:
-                    _isRunning = false;
-                    break;
-            }
+            HandleMenuOption(menuOption);
+        }
+    }
+
+    private void HandleMenuOption(int menuOption)
+    {
+        switch (menuOption)
+        {
+            case 1:
+                AnalyzeSingleNetwork();
+                break;
+            case 2:
+                CreateSubnetsBasedOnCount();
+                break;
+            case 3:
+                CreateSubnetsBasedOnHost();
+                break;
+            case 4:
+                _isRunning = false;
+                break;
         }
     }
 
@@ -49,20 +54,26 @@ public class MenuManager
 
     private void AnalyzeSingleNetwork()
     {
-        if (TryReadNetwork(out IPv4Network? network))
-            PrintNetworkDetails(network!);
+        IPv4Network? network = ReadNetwork();
+        if (network is not null)
+            PrintNetworkDetails(network);
     }
 
     private void CreateSubnetsBasedOnHost()
     {
-        if (!TryReadNetwork(out IPv4Network? source)
-            || !TryReadPositiveInteger("Benötigte nutzbare Hosts je Subnetz: ", out int requiredHosts))
+        IPv4Network? source = ReadNetwork();
+        if (source is null)
+            return;
+
+        int? requiredHosts = ReadPositiveInteger("Benötigte nutzbare Hosts je Subnetz: ");
+        if (requiredHosts is null)
             return;
 
         try
         {
-            List<IPv4Network> subnets = SubnetGenerator.GenerateByHostCount(source!, requiredHosts);
-            Console.WriteLine($"\n{requiredHosts} Hosts je Subnetz: /{subnets[0].PrefixLength}, {subnets.Count} Subnetz(e)");
+            var subnets = SubnetGenerator.GenerateByHostCount(source, requiredHosts.Value);
+            Console.WriteLine(
+                $"\n{requiredHosts.Value} Hosts je Subnetz: /{subnets[0].PrefixLength}, {subnets.Count} Subnetz(e)");
             PrintSubnets(subnets);
         }
         catch (InvalidOperationException exception)
@@ -73,14 +84,19 @@ public class MenuManager
 
     private void CreateSubnetsBasedOnCount()
     {
-        if (!TryReadNetwork(out IPv4Network? source)
-            || !TryReadPositiveInteger("Gewünschte Mindestanzahl an Subnetzen: ", out int requestedCount))
+        IPv4Network? source = ReadNetwork();
+        if (source is null)
+            return;
+
+        int? requestedCount = ReadPositiveInteger("Gewünschte Mindestanzahl an Subnetzen: ");
+        if (requestedCount is null)
             return;
 
         try
         {
-            List<IPv4Network> subnets = SubnetGenerator.GenerateBySubnetCount(source!, requestedCount);
-            Console.WriteLine($"\n{requestedCount} gewünschte Subnetze werden auf {subnets.Count} /{subnets[0].PrefixLength}-Subnetze aufgerundet:");
+            var subnets = SubnetGenerator.GenerateBySubnetCount(source, requestedCount.Value);
+            Console.WriteLine(
+                $"\n{requestedCount.Value} gewünschte Subnetze werden auf {subnets.Count} /{subnets[0].PrefixLength}-Subnetze aufgerundet:");
             PrintSubnets(subnets);
         }
         catch (InvalidOperationException exception)
@@ -89,44 +105,42 @@ public class MenuManager
         }
     }
 
-    private bool TryReadNetwork(out IPv4Network? network)
+    private IPv4Network? ReadNetwork()
     {
         Console.Write("Netz (IP/Präfix oder IP Subnetzmaske): ");
         string? input = Console.ReadLine();
         if (input == null)
         {
-            network = null;
             _isRunning = false;
-            return false;
+            return null;
         }
 
-        if (!IPv4NetworkParser.TryParse(input, out network, out string? errorMessage))
+        (IPv4Network? network, string? errorMessage) = IPv4NetworkParser.Parse(input);
+        if (network is null)
         {
             Console.WriteLine($"Fehler: {errorMessage}");
-            return false;
         }
 
-        return true;
+        return network;
     }
 
-    private bool TryReadPositiveInteger(string prompt, out int value)
+    private int? ReadPositiveInteger(string prompt)
     {
         Console.Write(prompt);
         string? input = Console.ReadLine();
         if (input == null)
         {
-            value = 0;
             _isRunning = false;
-            return false;
+            return null;
         }
 
-        if (!int.TryParse(input, out value) || value < 1)
+        if (!int.TryParse(input, out int value) || value < 1)
         {
             Console.WriteLine("Fehler: Bitte geben Sie eine positive ganze Zahl ein.");
-            return false;
+            return null;
         }
 
-        return true;
+        return value;
     }
 
     private static void PrintNetworkDetails(IPv4Network network)

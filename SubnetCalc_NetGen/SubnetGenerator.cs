@@ -1,5 +1,3 @@
-using System.Net;
-
 namespace SubnetCalc_NetGen;
 
 public static class SubnetGenerator
@@ -8,7 +6,8 @@ public static class SubnetGenerator
     {
         ArgumentNullException.ThrowIfNull(source);
         if (requestedCount < 1)
-            throw new ArgumentOutOfRangeException(nameof(requestedCount), "Die gewünschte Anzahl muss mindestens 1 sein.");
+            throw new ArgumentOutOfRangeException(nameof(requestedCount),
+                "Die gewünschte Anzahl muss mindestens 1 sein.");
 
         int subnetBits = 0;
         ulong subnetCount = 1;
@@ -27,14 +26,15 @@ public static class SubnetGenerator
         return CreateSubnets(subnetCount, firstNetworkAddress, subnetSize, prefixLength);
     }
 
-    private static List<IPv4Network> CreateSubnets(ulong subnetCount, ulong firstNetworkAddress, ulong subnetSize, int prefixLength)
+    private static List<IPv4Network> CreateSubnets(ulong subnetCount, ulong firstNetworkAddress, ulong subnetSize,
+        int prefixLength)
     {
-        List<IPv4Network> subnets = new List<IPv4Network>();
+        var subnets = new List<IPv4Network>();
 
         for (ulong i = 0; i < subnetCount; i++)
         {
             ulong subnetAddress = firstNetworkAddress + i * subnetSize;
-            IPAddress address = IPv4Network.UInt32ToAddress((uint)subnetAddress);
+            var address = IPv4Network.UInt32ToAddress((uint)subnetAddress);
             subnets.Add(new IPv4Network(address, prefixLength));
         }
 
@@ -45,7 +45,8 @@ public static class SubnetGenerator
     {
         ArgumentNullException.ThrowIfNull(source);
         if (requiredHosts < 1)
-            throw new ArgumentOutOfRangeException(nameof(requiredHosts), "Die benötigte Hostanzahl muss mindestens 1 sein.");
+            throw new ArgumentOutOfRangeException(nameof(requiredHosts),
+                "Die benötigte Hostanzahl muss mindestens 1 sein.");
 
         int prefixLength = 30;
         while (prefixLength >= source.PrefixLength)
@@ -58,20 +59,12 @@ public static class SubnetGenerator
         }
 
         if (prefixLength < source.PrefixLength)
-            throw new InvalidOperationException("Die benötigte Hostanzahl kann im Ausgangsnetz nicht bereitgestellt werden.");
+            throw new InvalidOperationException(
+                "Die benötigte Hostanzahl kann im Ausgangsnetz nicht bereitgestellt werden.");
 
         ulong subnetCount = 1UL << (prefixLength - source.PrefixLength);
         ulong subnetSize = 1UL << (32 - prefixLength);
         ulong firstNetworkAddress = IPv4Network.AddressToUInt32(source.NetworkAddress);
-        List<IPv4Network> subnets = new List<IPv4Network>();
-
-        for (ulong i = 0; i < subnetCount; i++)
-        {
-            ulong subnetAddress = firstNetworkAddress + i * subnetSize;
-            IPAddress address = IPv4Network.UInt32ToAddress((uint)subnetAddress);
-            subnets.Add(new IPv4Network(address, prefixLength));
-        }
-
-        return subnets;
+        return CreateSubnets(subnetCount, firstNetworkAddress, subnetSize, prefixLength);
     }
 }

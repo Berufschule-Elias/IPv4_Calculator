@@ -5,124 +5,114 @@ namespace SubnetCalc_NetGen;
 
 public static class IPv4NetworkParser
 {
-    public static bool TryParse(string? input, out IPv4Network? network, out string? errorMessage)
+    public static (IPv4Network? Network, string? ErrorMessage) Parse(string? input)
     {
-        network = null;
-        errorMessage = null;
-
         if (string.IsNullOrWhiteSpace(input))
-        {
-            errorMessage = "Die Netzangabe darf nicht leer sein.";
-            return false;
-        }
+            return (null, "Die Netzangabe darf nicht leer sein.");
 
         string value = input.Trim();
         if (value.Contains('/'))
-        {
-            return TryParsePrefixNotation(ref network, ref errorMessage, value);
-        }
+            return ParsePrefixNotation(value);
 
-        string[] parts = value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length != 2)
-        {
-            errorMessage = "Bitte verwenden Sie die Schreibweise IP/Präfix oder IP Subnetzmaske.";
-            return false;
-        }
-
-        if (!TryParseIPv4Address(parts[0], out IPAddress? address))
-        {
-            errorMessage = $"'{parts[0]}' ist keine gültige IPv4-Adresse.";
-            return false;
-        }
-
-        if (!TryParseIPv4Address(parts[1], out IPAddress? mask))
-        {
-            errorMessage = $"'{parts[1]}' ist keine gültige IPv4-Subnetzmaske.";
-            return false;
-        }
-
-        if (!TryGetPrefixLength(mask!, out int prefixLength))
-        {
-            errorMessage = "Die Subnetzmaske muss zusammenhängend sein und einem Präfix von /1 bis /30 entsprechen.";
-            return false;
-        }
-
-        network = new IPv4Network(address!, prefixLength);
-        return true;
+        return ParseSubnetMaskNotation(value);
     }
 
-    private static bool TryParsePrefixNotation(ref IPv4Network? network, ref string? errorMessage, string value)
+    private static (IPv4Network? Network, string? ErrorMessage) ParseSubnetMaskNotation(string value)
+    {
+        string[] parts = value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length != 2)
+            return (null, "Bitte verwenden Sie die Schreibweise IP/Präfix oder IP Subnetzmaske.");
+
+        IPAddress? address = ParseIPv4Address(parts[0]);
+        if (address is null)
+            return (null, $"'{parts[0]}' ist keine gültige IPv4-Adresse.");
+
+        IPAddress? mask = ParseIPv4Address(parts[1]);
+        if (mask is null)
+            return (null, $"'{parts[1]}' ist keine gültige IPv4-Subnetzmaske.");
+
+        int? prefixLength = GetPrefixLength(mask);
+        if (prefixLength is null)
+            return (null, "Die Subnetzmaske muss zusammenhängend sein und einem Präfix von /1 bis /30 entsprechen.");
+
+        return (new IPv4Network(address, prefixLength.Value), null);
+    }
+
+    private static (IPv4Network? Network, string? ErrorMessage) ParsePrefixNotation(string value)
     {
         string[] prefixParts = value.Split('/');
         if (prefixParts.Length != 2)
-        {
-            errorMessage = "Bitte verwenden Sie die Schreibweise IP/Präfix.";
-            return false;
-        }
+            return (null, "Bitte verwenden Sie die Schreibweise IP/Präfix.");
 
-        if (!TryParseIPv4Address(prefixParts[0], out IPAddress? prefixAddress))
-        {
-            errorMessage = $"'{prefixParts[0]}' ist keine gültige IPv4-Adresse.";
-            return false;
-        }
+        IPAddress? prefixAddress = ParseIPv4Address(prefixParts[0]);
+        if (prefixAddress is null)
+            return (null, $"'{prefixParts[0]}' ist keine gültige IPv4-Adresse.");
 
         if (!int.TryParse(prefixParts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int slashPrefixLength)
             || slashPrefixLength < 1
             || slashPrefixLength > 30)
-        {
-            errorMessage = "Das Präfix muss eine Zahl zwischen /1 und /30 sein.";
-            return false;
-        }
+            return (null, "Das Präfix muss eine Zahl zwischen /1 und /30 sein.");
 
-        network = new IPv4Network(prefixAddress!, slashPrefixLength);
-        return true;
+        return (new IPv4Network(prefixAddress, slashPrefixLength), null);
     }
 
-    private static bool TryParseIPv4Address(string value, out IPAddress? address)
+    private static IPAddress? ParseIPv4Address(string value)
     {
-        address = null;
         string[] octets = value.Split('.');
         if (octets.Length != 4)
-            return false;
+            return null;
 
         byte[] bytes = new byte[4];
         for (int i = 0; i < octets.Length; i++)
         {
-            if (octets[i].Length == 0)
-                return false;
+            byte? octet = ParseOctet(octets[i]);
+            if (octet is null)
+                return null;
 
-            for (int digitIndex = 0; digitIndex < octets[i].Length; digitIndex++)
-            {
-                if (!char.IsAsciiDigit(octets[i][digitIndex]))
-                    return false;
-            }
-
-            if (!byte.TryParse(octets[i], NumberStyles.None, CultureInfo.InvariantCulture, out bytes[i]))
-                return false;
+            bytes[i] = octet.Value;
         }
 
-        address = new IPAddress(bytes);
-        return true;
+        return new IPAddress(bytes);
     }
 
-    private static bool TryGetPrefixLength(IPAddress mask, out int prefixLength)
+    private static byte? ParseOctet(string value)
+    {
+        if (value.Length == 0)
+            return null;
+
+        for (int i = 0; i < value.Length; i++)
+        {
+            if (!char.IsAsciiDigit(value[i]))
+                return null;
+        }
+
+        if (!byte.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out byte octet))
+            return null;
+
+        return octet;
+    }
+
+    private static int? GetPrefixLength(IPAddress mask)
     {
         uint maskValue = IPv4Network.AddressToUInt32(mask);
-        prefixLength = 0;
-        bool foundZero = false;
+        int prefixLength = 0;
+        bool foundHostBit = false;
 
         for (int bit = 31; bit >= 0; bit--)
         {
             bool isSet = (maskValue & (1u << bit)) != 0;
-            if (isSet && foundZero)
-                return false;
+            if (isSet && foundHostBit)
+                return null;
 
             if (isSet)
                 prefixLength++;
             else
-                foundZero = true;
+                foundHostBit = true;
         }
 
-        return prefixLength >= 1 && prefixLength <= 30;
+        if (prefixLength < 1 || prefixLength > 30)
+            return null;
+
+        return prefixLength;
     }
 }

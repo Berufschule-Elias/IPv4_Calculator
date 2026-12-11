@@ -1,10 +1,10 @@
 ﻿namespace SubnetCalc_NetGen;
 
-class Program
+internal class Program
 {
-    static void Main(string[] args)
+    private static void Main(string[] args)
     {
-        MenuManager menuManager = new MenuManager();
+        var menuManager = new MenuManager();
         menuManager.Run();
     }
 }
