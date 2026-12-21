@@ -1,4 +1,6 @@
-namespace SubnetCalc_NetGen;
+using IPv4_Calculator.Library;
+
+namespace IPv4_Calculator.ConsoleUI;
 
 public class MenuManager
 {

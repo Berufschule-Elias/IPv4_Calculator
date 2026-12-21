@@ -1,0 +1,5 @@
+<Solution>
+    <Project Path="IPv4_Calculator.Library/IPv4_Calculator.Library.csproj" Id="cce47da1-0df1-4ac6-8d03-a244221ea653" />
+    <Project Path="IPv4_Calculator.WinForms/IPv4_Calculator.WinFormsUI.csproj" Id="e1960ebd-92fc-46b8-99e7-91ef510b092a" />
+    <Project Path="SubnetCalc_NetGen/IPv4_Calculator.ConsoleUI.csproj" />
+</Solution>

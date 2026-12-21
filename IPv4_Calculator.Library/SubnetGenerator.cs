@@ -1,4 +1,4 @@
-namespace SubnetCalc_NetGen;
+namespace IPv4_Calculator.Library;
 
 public static class SubnetGenerator
 {

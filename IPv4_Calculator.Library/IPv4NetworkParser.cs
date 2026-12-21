@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Net;
 
-namespace SubnetCalc_NetGen;
+namespace IPv4_Calculator.Library;
 
 public static class IPv4NetworkParser
 {

@@ -2,7 +2,7 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
 
-namespace SubnetCalc_NetGen;
+namespace IPv4_Calculator.Library;
 
 public sealed class IPv4Network
 {
